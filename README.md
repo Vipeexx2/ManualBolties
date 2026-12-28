@@ -25,8 +25,8 @@ It uses your own key binds.
 
 ## Install
 
-1. Download [ManualBolties-1.8.1.zip](download/ManualBolties-1.8.1.zip).
-2. Extract it into your SPT folder. You should end up with `BepInEx/plugins/ManualBoltReload/ManualBoltReload.dll`.
+1. Download the zip from [Releases](https://github.com/Vipeexx2/ManualBolties/releases/latest).
+2. Close the game and the server, then extract the zip into your SPT folder, the one with `EscapeFromTarkov.exe` in it. You should end up with `BepInEx/plugins/ManualBoltReload/ManualBoltReload.dll`.
 
 ## Settings (F12)
 
