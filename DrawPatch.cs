@@ -2,7 +2,6 @@ using System.Reflection;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPTushonka.Reflection.Patching;
 using Spawn = EFT.Player.FirearmController.SpawnOperation;
 
 namespace ManualBoltReload;
@@ -15,7 +14,7 @@ namespace ManualBoltReload;
 public sealed class DrawPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod() =>
-        AccessTools.Method(typeof(Spawn), nameof(Spawn.Start), new[] { typeof(Il2CppSystem.Action) });
+        AccessTools.Method(typeof(Spawn), nameof(Spawn.Start), new[] { typeof(GameAction) });
 
     [PatchPostfix]
     private static void Postfix(Spawn __instance)

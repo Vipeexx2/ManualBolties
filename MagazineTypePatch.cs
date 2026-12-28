@@ -1,8 +1,6 @@
 using System.Reflection;
 using AnimationSystem;
 using HarmonyLib;
-using Il2CppInterop.Runtime.InteropTypes;
-using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace ManualBoltReload;

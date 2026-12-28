@@ -2,7 +2,6 @@ using AnimationSystem;
 using EFT;
 using EFT.InputSystem;
 using EFT.InventoryLogic;
-using Il2CppInterop.Runtime.InteropTypes;
 using UnityEngine;
 using Controller = EFT.Player.FirearmController;
 
@@ -43,7 +42,13 @@ internal static class UnboltedWeapons
         Plugin.LogSource.LogInfo($"Weapon {key} left unbolted.");
     }
 
-    public static void Remove(string key) => Spent.Remove(key);
+    public static bool Any => Spent.Count > 0;
+
+    public static void Remove(string key)
+    {
+        Spent.Remove(key);
+        HammerCycle.StopShowing();
+    }
 
     public static bool Contains(Controller controller) => Spent.Count > 0
         && controller._player?.IsYourPlayer == true && Spent.ContainsKey(KeyOf(controller));
@@ -108,6 +113,13 @@ internal static class UnboltedWeapons
                 return true;
             case ECommand.ToggleShooting:
                 return true;
+            case ECommand.ChangeWeaponMode when RevolverReload.IsRevolver(controller):
+                if (!_playing)
+                {
+                    Remove(KeyOf(controller)); // double action needs no cocking, and going back to single cocks it
+                }
+
+                return _playing;
             case ECommand.CheckChamber:
             case ECommand.CheckAmmo:
             case ECommand.CheckFireMode:
@@ -200,6 +212,7 @@ internal static class UnboltedWeapons
             return;
         }
 
+        HammerCycle.StopShowing();
         _playing = true;
         _seen = _ejected = _fed = false;
         _elapsed = 0f;
@@ -305,12 +318,18 @@ internal static class UnboltedWeapons
             return;
         }
 
+        if (_playing && _bolt.State == HammerCycle.CockState && _controller != null)
+        {
+            HammerCycle.ShowDown(_controller);
+        }
+
         Reset();
     }
 
     private static void Finish()
     {
         Spent.Remove(_weaponKey);
+        HammerCycle.StopShowing();
         Reset();
     }
 }

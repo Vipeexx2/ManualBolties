@@ -3,7 +3,6 @@ using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using LoadOp = EFT.Player.FirearmController.ReloadInternalMagOperation;
 
@@ -36,6 +35,7 @@ internal sealed class LeverReload
     private readonly AnimatorHold _freeze;
     private int _requested;
     private bool _stop;
+
     private bool _finishingLoop;
     private float _lastTime;
 
@@ -43,6 +43,7 @@ internal sealed class LeverReload
     private bool _awaitingFirst;
     private bool _firstWanted;
     private bool _firstDeferred;
+    private bool _insertingFirst;
 
     private LeverReload(LoadOp op)
     {
@@ -95,8 +96,28 @@ internal sealed class LeverReload
         }
     }
 
-    /// <summary>Fire button: one more round. At most one is queued behind the one being inserted.</summary>
-    public void RequestRound()
+    /// <summary>Fire button. A click while the previous round still goes in is not meant for the next one.</summary>
+    public void Click()
+    {
+        if (!ReadyForClick && Plugin.ClickToStop.Value)
+        {
+            if (!FireHold.DecidesLater())
+            {
+                RequestStop();
+            }
+        }
+        else if (!Plugin.IgnoreExtraClicks.Value || ReadyForClick)
+        {
+            RequestRound();
+        }
+    }
+
+    /// <summary>Every round asked for so far is in.</summary>
+    private bool ReadyForClick => _awaitingFirst
+        || (!_finishingLoop && !_insertingFirst && _requested <= _op.AmmoToLoadIntoMag);
+
+    /// <summary>One more round. At most one is queued behind the one being inserted.</summary>
+    public void RequestRound(bool held = false)
     {
         if (_awaitingFirst)
         {
@@ -105,7 +126,7 @@ internal sealed class LeverReload
         }
 
         var pending = _requested - _op.AmmoToLoadIntoMag;
-        if (_stop || pending > 1)
+        if (_stop || pending > (held ? 0 : 1))
         {
             return;
         }
@@ -117,8 +138,28 @@ internal sealed class LeverReload
         }
     }
 
-    /// <summary>Reload button: stop, after the round currently being pushed in.</summary>
-    public void RequestStop() => _stop = true;
+    /// <summary>It is about to end.</summary>
+    public bool Stopping => _stop;
+
+    /// <summary>Takes back the next round if the hand did not start on it yet.</summary>
+    public void CancelNext()
+    {
+        if (_finishingLoop || _insertingFirst)
+        {
+            _requested = _op.AmmoToLoadIntoMag;
+        }
+    }
+
+    /// <summary>Stop, after the round currently being pushed in.</summary>
+    public void RequestStop(bool letGo = false)
+    {
+        if (letGo)
+        {
+            CancelNext();
+        }
+
+        _stop = true;
+    }
 
     /// <summary>Returns true if the round must not go into the chamber yet, because nobody asked for it.</summary>
     public bool DeferFirstRound()
@@ -212,6 +253,7 @@ internal sealed class LeverReload
             }
         }
 
+        _insertingFirst = state.fullPathHash == FirstState;
         if (!_awaitingFirst && _firstDeferred)
         {
             _firstDeferred = false;
@@ -294,7 +336,7 @@ public sealed class LeverReloadStartPatch : ModulePatch
     {
         try
         {
-            if (Plugin.Enabled.Value && __instance.Player.IsYourPlayer && BoltAnimation.For(__instance.Controller).IsLever)
+            if (Plugin.ManualLoading.Value && __instance.Player.IsYourPlayer && BoltAnimation.For(__instance.Controller).IsLever)
             {
                 LeverReload.Begin(__instance);
             }
@@ -349,7 +391,7 @@ public sealed class LeverFirstTakenPatch : ModulePatch
         try
         {
             var weapon = __instance.Weapon;
-            if (!Plugin.Enabled.Value || !__instance.Player.IsYourPlayer || !BoltAnimation.For(__instance.Controller).IsLever)
+            if (!Plugin.ManualLoading.Value || !__instance.Player.IsYourPlayer || !BoltAnimation.For(__instance.Controller).IsLever)
             {
                 return true;
             }

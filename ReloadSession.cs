@@ -1,6 +1,5 @@
 using AnimationSystem;
 using EFT;
-using Il2CppInterop.Runtime.InteropTypes;
 using UnityEngine;
 using OpenBoltReload = EFT.Player.FirearmController.ReloadInternalMagWithOpenBoltOperation;
 
@@ -47,6 +46,7 @@ internal sealed class ReloadSession
 
     private int _requested;
     private bool _close;
+
     private bool _sawLoop;
     private bool _finishingLoop;
     private bool _roundInHand;
@@ -120,11 +120,30 @@ internal sealed class ReloadSession
         }
     }
 
-    /// <summary>Fire button: ask for one more round. At most one is queued behind the one being inserted.</summary>
-    public void RequestRound()
+    /// <summary>Fire button. A click while the previous round still goes in is not meant for the next one.</summary>
+    public void Click()
+    {
+        if (!ReadyForClick && Plugin.ClickToStop.Value)
+        {
+            if (!FireHold.DecidesLater())
+            {
+                RequestClose();
+            }
+        }
+        else if (!Plugin.IgnoreExtraClicks.Value || ReadyForClick)
+        {
+            RequestRound();
+        }
+    }
+
+    /// <summary>Every round asked for so far is in.</summary>
+    private bool ReadyForClick => !_finishingLoop && _requested <= _op.AmmoToLoadIntoMag;
+
+    /// <summary>One more round. At most one is queued behind the one being inserted.</summary>
+    public void RequestRound(bool held = false)
     {
         var pending = _requested - _op.AmmoToLoadIntoMag;
-        if (_close || pending > 1)
+        if (_close || pending > (held ? 0 : 1))
         {
             return;
         }
@@ -136,9 +155,26 @@ internal sealed class ReloadSession
         }
     }
 
-    /// <summary>Reload button: close the bolt, after the round currently being pushed in.</summary>
-    public void RequestClose()
+    /// <summary>It is about to end.</summary>
+    public bool Stopping => _close;
+
+    /// <summary>Takes back the next round if the hand did not start on it yet.</summary>
+    public void CancelNext()
     {
+        if (_finishingLoop)
+        {
+            _requested = _op.AmmoToLoadIntoMag;
+        }
+    }
+
+    /// <summary>Close the bolt, after the round currently being pushed in.</summary>
+    public void RequestClose(bool letGo = false)
+    {
+        if (letGo)
+        {
+            CancelNext();
+        }
+
         _close = true;
     }
 

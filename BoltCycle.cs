@@ -30,6 +30,8 @@ internal sealed class BoltCycle
     /// <summary>The player is putting the weapon away.</summary>
     public bool Hiding { get; set; }
 
+    public bool Fired => _op._isShotFired;
+
     private BoltCycle(BoltFire op)
     {
         _op = op;

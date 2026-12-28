@@ -5,8 +5,6 @@ using EFT.InputSystem;
 using EFT.InventoryLogic;
 using EFT.InventoryLogic.Operations;
 using HarmonyLib;
-using Il2CppInterop.Runtime.InteropTypes;
-using SPTushonka.Reflection.Patching;
 using BoltFire = EFT.Player.FirearmController.BoltActionFireOperation;
 using OpenBoltReload = EFT.Player.FirearmController.ReloadInternalMagWithOpenBoltOperation;
 
@@ -23,7 +21,7 @@ public sealed class ReloadStartPatch : ModulePatch
     {
         try
         {
-            if (Plugin.Enabled.Value && __instance.Player.IsYourPlayer && __instance.Weapon.BoltAction)
+            if (Plugin.ManualLoading.Value && __instance.Player.IsYourPlayer && __instance.Weapon.BoltAction)
             {
                 ReloadSession.Begin(__instance);
             }
@@ -192,7 +190,7 @@ public sealed class ReloadLockPatch : ModulePatch
     }
 
     internal static bool NeedsBolt(Player.FirearmController controller) =>
-        BoltCycle.Uses(controller) || UnboltedWeapons.Contains(controller);
+        BoltCycle.Uses(controller) || HammerCycle.Uses(controller) || UnboltedWeapons.Contains(controller);
 }
 
 /// <summary>
@@ -220,6 +218,7 @@ public sealed class WeaponPartsLockPatch : ModulePatch
     }
 }
 
+#if SPT5 // SPT 4.1.7 has no such limit
 /// <summary>
 /// The bolt may stay as it is for as long as the player likes. All operations share one native body for this method,
 /// so patch the base version, which fits every caller.
@@ -233,12 +232,14 @@ public sealed class OperationDurationPatch : ModulePatch
     private static void Postfix(Player.ObjectInHandsOperation __instance, ref double __result)
     {
         if (ReloadSession.Owns(__instance.Pointer) || LeverReload.Owns(__instance.Pointer)
-            || BoltCycle.Owns(__instance.Pointer))
+            || RevolverReload.Owns(__instance.Pointer) || BoltCycle.Owns(__instance.Pointer)
+            || HammerCycle.Owns(__instance.Pointer))
         {
             __result = 1e9;
         }
     }
 }
+#endif
 
 /// <summary>
 /// After a shot, reload cycles the bolt. While the bolt is open, fire inserts a round and reload closes the bolt.
@@ -263,13 +264,18 @@ public sealed class InputPatch : ModulePatch
 
     private static bool Handle(FirearmHandsInputTranslator translator, ECommand command)
     {
+        if (ReloadHold.Swallows(command))
+        {
+            return true;
+        }
+
         var session = ReloadSession.Current;
         if (session != null)
         {
             switch (command)
             {
                 case ECommand.ToggleShooting:
-                    session.RequestRound();
+                    session.Click();
                     return true;
                 case ECommand.ReloadWeapon:
                     session.RequestClose();
@@ -287,7 +293,7 @@ public sealed class InputPatch : ModulePatch
             switch (command)
             {
                 case ECommand.ToggleShooting:
-                    lever.RequestRound();
+                    lever.Click();
                     return true;
                 case ECommand.ReloadWeapon:
                     lever.RequestStop();
@@ -299,9 +305,49 @@ public sealed class InputPatch : ModulePatch
             }
         }
 
+        var revolver = RevolverReload.Current;
+        if (revolver != null)
+        {
+            switch (command)
+            {
+                case ECommand.ToggleShooting:
+                    revolver.Click();
+                    return true;
+                case ECommand.ReloadWeapon:
+                    revolver.RequestStop();
+                    return true;
+                case ECommand.QuickReloadWeapon:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         if (command == ECommand.ToggleShooting && Settle.BlocksTrigger(translator._player))
         {
             return true;
+        }
+
+        var hammer = HammerCycle.Current;
+        if (hammer != null)
+        {
+            switch (command)
+            {
+                case ECommand.ToggleShooting:
+                    return true;
+                case ECommand.ReloadWeapon:
+                case ECommand.QuickReloadWeapon:
+                case ECommand.UnloadMagazine:
+                case ECommand.ChamberUnload:
+                    if (hammer.Waiting && hammer.Fired)
+                    {
+                        hammer.Cock();
+                    }
+
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         var cycle = BoltCycle.Current;
