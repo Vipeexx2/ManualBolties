@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ManualBoltReload;
 
-[BepInPlugin("com.vipeexx2.manualboltreload", "ManualBolties", "1.8.1")]
+[BepInPlugin("com.vipeexx2.manualboltreload", "ManualBolties", "1.0.0")]
 [BepInDependency("com.sptushonka.core", ">=5.0.1")]
 public sealed class Plugin : BasePlugin
 {
