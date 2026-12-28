@@ -50,3 +50,7 @@ dotnet build -c Release -p:SptDir="C:\SPT"
 ```
 
 See also: [ManualShotguns](https://github.com/Vipeexx2/ManualShotguns)
+
+## License
+
+[MIT](LICENSE)
