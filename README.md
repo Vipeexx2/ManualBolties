@@ -32,7 +32,7 @@ It uses your own key binds.
 
 ## Settings (F12)
 
-![The settings in the F12 menu](media/settings.png)
+![The settings in the F12 menu](media/settings-1.1.0.png)
 
 | Setting | Default |
 |---|---|
