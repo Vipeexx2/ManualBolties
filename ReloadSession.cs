@@ -136,6 +136,15 @@ internal sealed class ReloadSession
         }
     }
 
+    /// <summary>The key that only inserts. A press while the previous round still goes in never ends the reload.</summary>
+    public void InsertRound()
+    {
+        if (!Plugin.IgnoreExtraClicks.Value || ReadyForClick)
+        {
+            RequestRound();
+        }
+    }
+
     /// <summary>Every round asked for so far is in.</summary>
     private bool ReadyForClick => !_finishingLoop && _requested <= _op.AmmoToLoadIntoMag;
 

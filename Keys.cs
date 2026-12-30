@@ -36,26 +36,18 @@ internal static class BoltKey
     public static void Tick()
     {
         var cycle = BoltCycle.Current;
-        var hammer = HammerCycle.Current;
-        if (cycle == null && hammer == null && !UnboltedWeapons.Any)
+        if (cycle == null && !UnboltedWeapons.Any)
         {
             return;
         }
 
         var main = Plugin.BoltKey.Value.MainKey;
-        if (main == KeyCode.None || !Input.GetKeyDown(main) || Cursor.visible || !Held)
+        if (main == KeyCode.None || !Input.GetKeyDown(main) || Cursor.visible || !Held || DetachKey.TakesMagazine(main))
         {
             return;
         }
 
-        if (hammer != null)
-        {
-            if (hammer.Waiting && hammer.Fired)
-            {
-                hammer.Cock();
-            }
-        }
-        else if (cycle == null)
+        if (cycle == null)
         {
             UnboltedWeapons.Intercept(GamePlayerOwner.MyPlayer, ECommand.ReloadWeapon);
         }
@@ -91,10 +83,9 @@ internal static class ReloadHold
     private static bool _closeOnRelease;
 
     public static bool Active =>
-        ReloadSession.Current != null || LeverReload.Current != null || RevolverReload.Current != null;
+        ReloadSession.Current != null || LeverReload.Current != null;
 
-    private static bool Stopping => ReloadSession.Current?.Stopping == true || LeverReload.Current?.Stopping == true
-        || RevolverReload.Current?.Stopping == true;
+    private static bool Stopping => ReloadSession.Current?.Stopping == true || LeverReload.Current?.Stopping == true;
 
     /// <summary>The game reports the key being let go as a reload, which must not start another one.</summary>
     public static bool Swallows(ECommand command)
@@ -224,10 +215,8 @@ internal static class ReloadHold
     private static bool LoadsByHand(Player.FirearmController controller)
     {
         var weapon = controller.Item;
-        return weapon.BoltAction
-            ? Plugin.ManualLoading.Value && weapon.ReloadMode is Weapon.EReloadMode.InternalMagazine
-                or Weapon.EReloadMode.ExternalMagazineWithInternalReloadSupport
-            : Plugin.ManualRevolver.Value && RevolverReload.IsRevolver(controller);
+        return weapon.BoltAction && Plugin.ManualLoading.Value && weapon.ReloadMode is Weapon.EReloadMode.InternalMagazine
+                or Weapon.EReloadMode.ExternalMagazineWithInternalReloadSupport;
     }
 
     private static void Release()
@@ -257,7 +246,6 @@ internal static class ReloadHold
     {
         ReloadSession.Current?.RequestRound(held: true);
         LeverReload.Current?.RequestRound(held: true);
-        RevolverReload.Current?.RequestRound(held: true);
     }
 
     /// <summary>Takes back the next round if the hand did not start on it yet.</summary>
@@ -265,14 +253,12 @@ internal static class ReloadHold
     {
         ReloadSession.Current?.CancelNext();
         LeverReload.Current?.CancelNext();
-        RevolverReload.Current?.CancelNext();
     }
 
     public static void Stop(bool letGo)
     {
         ReloadSession.Current?.RequestClose(letGo);
         LeverReload.Current?.RequestStop(letGo);
-        RevolverReload.Current?.RequestStop(letGo);
     }
 
     private static bool Held() => ReloadKeyHeld() || BoltKey.Held;

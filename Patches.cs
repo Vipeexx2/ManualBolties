@@ -190,7 +190,7 @@ public sealed class ReloadLockPatch : ModulePatch
     }
 
     internal static bool NeedsBolt(Player.FirearmController controller) =>
-        BoltCycle.Uses(controller) || HammerCycle.Uses(controller) || UnboltedWeapons.Contains(controller);
+        BoltCycle.Uses(controller) || UnboltedWeapons.Locks(controller);
 }
 
 /// <summary>
@@ -232,8 +232,7 @@ public sealed class OperationDurationPatch : ModulePatch
     private static void Postfix(Player.ObjectInHandsOperation __instance, ref double __result)
     {
         if (ReloadSession.Owns(__instance.Pointer) || LeverReload.Owns(__instance.Pointer)
-            || RevolverReload.Owns(__instance.Pointer) || BoltCycle.Owns(__instance.Pointer)
-            || HammerCycle.Owns(__instance.Pointer))
+            || BoltCycle.Owns(__instance.Pointer))
         {
             __result = 1e9;
         }
@@ -251,9 +250,11 @@ public sealed class InputPatch : ModulePatch
         AccessTools.Method(typeof(FirearmHandsInputTranslator), nameof(FirearmHandsInputTranslator.TranslateCommand));
 
     [PatchPrefix]
-    private static bool Prefix(FirearmHandsInputTranslator __instance, ECommand command, ref InputNode.ETranslateResult __result)
+    private static bool Prefix(FirearmHandsInputTranslator __instance, ECommand command, ref InputNode.ETranslateResult __result,
+        bool __runOriginal)
     {
-        if (!Handle(__instance, command))
+        // ManualReloading already used the key for its reload.
+        if (!__runOriginal || !Handle(__instance, command))
         {
             return true;
         }
@@ -264,7 +265,7 @@ public sealed class InputPatch : ModulePatch
 
     private static bool Handle(FirearmHandsInputTranslator translator, ECommand command)
     {
-        if (ReloadHold.Swallows(command))
+        if (DetachKey.Swallows(command) || ReloadHold.Swallows(command))
         {
             return true;
         }
@@ -278,6 +279,10 @@ public sealed class InputPatch : ModulePatch
                     session.Click();
                     return true;
                 case ECommand.ReloadWeapon:
+                    session.RequestClose();
+                    return true;
+                case ECommand.UnloadMagazine:
+                    DetachKey.Used();
                     session.RequestClose();
                     return true;
                 case ECommand.QuickReloadWeapon:
@@ -298,23 +303,9 @@ public sealed class InputPatch : ModulePatch
                 case ECommand.ReloadWeapon:
                     lever.RequestStop();
                     return true;
-                case ECommand.QuickReloadWeapon:
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        var revolver = RevolverReload.Current;
-        if (revolver != null)
-        {
-            switch (command)
-            {
-                case ECommand.ToggleShooting:
-                    revolver.Click();
-                    return true;
-                case ECommand.ReloadWeapon:
-                    revolver.RequestStop();
+                case ECommand.UnloadMagazine:
+                    DetachKey.Used();
+                    lever.RequestStop();
                     return true;
                 case ECommand.QuickReloadWeapon:
                     return true;
@@ -328,38 +319,22 @@ public sealed class InputPatch : ModulePatch
             return true;
         }
 
-        var hammer = HammerCycle.Current;
-        if (hammer != null)
+        if (command == ECommand.UnloadMagazine && UnboltedWeapons.HandleUnload(translator._player) is { } handled)
         {
-            switch (command)
-            {
-                case ECommand.ToggleShooting:
-                    return true;
-                case ECommand.ReloadWeapon:
-                case ECommand.QuickReloadWeapon:
-                case ECommand.UnloadMagazine:
-                case ECommand.ChamberUnload:
-                    if (hammer.Waiting && hammer.Fired)
-                    {
-                        hammer.Cock();
-                    }
-
-                    return true;
-                default:
-                    return false;
-            }
+            return handled;
         }
 
         var cycle = BoltCycle.Current;
         if (cycle == null)
         {
-            return UnboltedWeapons.Intercept(translator._player, command);
+            return UnboltedWeapons.Intercept(translator._player, command)
+                || (command == ECommand.UnloadMagazine && DetachKey.Start(translator));
         }
 
         switch (command)
         {
             case ECommand.ToggleShooting:
-                return cycle.Waiting;
+                return true; // also while the bolt moves, or the click would stop it
 
             // With Ctrl or Alt held the game turns the reload key into one of the other two.
             case ECommand.ReloadWeapon:

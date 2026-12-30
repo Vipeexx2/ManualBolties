@@ -7,23 +7,23 @@ A client mod for **SPT 5.0.1** and **SPT 4.1.7** that puts you in charge of bolt
 ## What it does
 
 - **Work the bolt yourself.** After a shot the bolt stays as it is until you press the reload key. Switching weapons or opening the inventory doesn't do it for you.
-- **Load one round per click.** Reload opens the action, each click puts in one round, and reload closes it again.
+- **Load one round per click.** Reload or *Detach magazine* opens the action, each click puts in one round, and the same keys close it again.
 - **Lever-actions too.** The Marlin MXLR works the same way.
-- **Revolvers.** Open the cylinder, load the rounds you want and close it yourself. In single action you also cock the hammer yourself after each shot. Works with the RSh-12 and the Chiappa Rhinos.
 - **Modded rifles.** Guns are recognised by their animations, so most rifles added by other mods work. Fully custom animations may not.
 
-Rifles that swap whole magazines, such as the DVL-10, SV-98 and T-5000, still reload normally. You only work the bolt by hand.
+Rifles that swap whole magazines, such as the DVL-10, SV-98 and T-5000, still reload normally. You only work the bolt by hand. For those, and for revolvers, get [ManualReloading](https://github.com/Vipeexx2/ManualReloading). Revolvers were part of this mod in 1.1.0.
 
 ## Controls
 
 | Key | Action |
 |---|---|
-| Reload | After a shot: work the bolt or cock the revolver. Otherwise: open or close the action |
-| Unload chamber | After a shot: work the bolt or cock the revolver |
+| Reload | After a shot: work the bolt. Otherwise: open or close the action |
+| Detach magazine | The same as reload, on rifles that are loaded round by round |
+| Unload chamber | After a shot: work the bolt |
 | Fire | While the action is open: load one round |
-| Bolt Key (optional, set it in F12) | After a shot: work the bolt or cock the revolver. Can also be held to load |
+| Bolt Key (optional, set it in F12) | After a shot: work the bolt. Can also be held to load |
 
-It uses your own key binds.
+It uses your own key binds. With [ManualReloading](https://github.com/Vipeexx2/ManualReloading) installed, its Unload, Insert and Rack keys work here too.
 
 ## Install
 
@@ -32,17 +32,12 @@ It uses your own key binds.
 
 ## Settings (F12)
 
-![The settings in the F12 menu](media/settings-1.1.0.png)
-
 | Setting | Default |
 |---|---|
 | Reload Overhaul - Rifles (off: only work the bolt by hand) | On |
-| Reload Overhaul - Revolvers | On |
 | Lever-Action First Round Needs Click | On |
-| Close Bolt When Full (also closes the cylinder of a revolver) | Off |
+| Close Bolt When Full | Off |
 | Manual Bolt After Shot | On |
-| Manual Revolver Cocking | On |
-| Manual Cocking After Empty Click | On |
 | Bolt Key | Not set |
 | Hold Reload Key To Load | Off |
 | Hold Left Click To Load | Off |
@@ -60,7 +55,7 @@ dotnet build -c Release -p:Spt=5 -p:SptDir="C:\SPT"
 dotnet build -c Release -p:Spt=4 -p:SptDir="C:\SPT 4.1.7"
 ```
 
-See also: [ManualShotguns](https://github.com/Vipeexx2/ManualShotguns)
+See also: [ManualShotguns](https://github.com/Vipeexx2/ManualShotguns) and [ManualReloading](https://github.com/Vipeexx2/ManualReloading)
 
 ## License
 

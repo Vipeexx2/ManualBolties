@@ -24,6 +24,7 @@ internal sealed class BoltCycle
     private float _sampleTime;
     private float _sampleProgress;
     private float _lastProgress = -1f;
+    private bool _started;
 
     public bool Waiting { get; private set; } = true;
 
@@ -103,6 +104,13 @@ internal sealed class BoltCycle
         _op.FastForward();
     }
 
+    /// <summary>The magazine is taken out before the bolt was worked, so the bolt has to stay as it is.</summary>
+    public void LeaveForMagazine()
+    {
+        _spent ??= _op._singleShotData.AmmoToFire;
+        LeaveUnbolted();
+    }
+
     private void Tick()
     {
         if (_controller == null)
@@ -139,6 +147,7 @@ internal sealed class BoltCycle
             else
             {
                 _freeze.ReleaseNow();
+                Settle.Begin(_controller); // a click now would cut off the end of the animation
                 if (_sampleTime > 0.1f)
                 {
                     UnboltedWeapons.SetNormalRate(_weapon, _sampleProgress / _sampleTime);
@@ -151,6 +160,7 @@ internal sealed class BoltCycle
         if (!Waiting)
         {
             _freeze.Release();
+            Start();
             Sample();
             return;
         }
@@ -182,6 +192,39 @@ internal sealed class BoltCycle
             }
         }
     }
+
+    /// <summary>
+    /// The animator only goes on to the bolt each time the length of the shot animation has passed again, even though
+    /// that stands still by then. Without this it would react up to a third of a second late.
+    /// </summary>
+    private void Start()
+    {
+        if (_started || _bolt.IsLever || !_op._isShotFired || _weapon.MalfState.State != Weapon.EMalfunctionState.None)
+        {
+            return;
+        }
+
+        var animator = UnboltedWeapons.UnityAnimator(_controller);
+        var layer = FirearmsAnimator.HANDS_LAYER_INDEX;
+        if (animator == null || animator.IsInTransition(layer))
+        {
+            return;
+        }
+
+        var state = animator.GetCurrentAnimatorStateInfo(layer);
+        if (state.fullPathHash == _bolt.State)
+        {
+            _started = true;
+        }
+        else if (state.normalizedTime >= 1f && (state.fullPathHash == ShotState || state.fullPathHash == SemiAutoShotState))
+        {
+            _started = true;
+            animator.CrossFadeInFixedTime(_bolt.State, 0f, layer, 0f);
+        }
+    }
+
+    private static readonly int ShotState = Animator.StringToHash("Hands.FIRE");
+    private static readonly int SemiAutoShotState = Animator.StringToHash("Hands.SA FIRE");
 
     /// <summary>Measure how fast the game works the bolt, so that doing it after a weapon switch can match.</summary>
     private void Sample()

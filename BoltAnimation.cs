@@ -16,9 +16,6 @@ internal sealed record BoltAnimation(int State, float Start, float Eject, float 
     private static readonly BoltAnimation Bolt = new(Animator.StringToHash("Hands.FIRE RELOAD"), 0f, 0.35f, 0.54f);
     private static readonly BoltAnimation Lever = new(Animator.StringToHash("Hands.FIRE"), 0.18f, 0.52f, 0.57f);
 
-    // Cocking a revolver moves no rounds.
-    private static readonly BoltAnimation Hammer = new(HammerCycle.CockState, 0f, float.MaxValue, float.MaxValue);
-
     public bool IsLever => Start > 0f;
 
     /// <summary>Lever-actions from mods, by weapon template id. Null: works like a bolt-action.</summary>
@@ -34,7 +31,7 @@ internal sealed record BoltAnimation(int State, float Start, float Eject, float 
 
         if (!controller.Item.BoltAction)
         {
-            return RevolverReload.IsRevolver(controller) ? Hammer : Bolt;
+            return Bolt;
         }
 
         if (Read.TryGetValue(id, out var known))
